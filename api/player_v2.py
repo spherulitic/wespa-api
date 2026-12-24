@@ -8,6 +8,7 @@ from services.player_v2_queries import (
     get_player_stats_v2,
     get_tournament_list_v2,
     get_tournament_rounds_v2,
+    get_head_to_head_opponents_v2,
     compute_peak_ratings,
 )
 from services.player_queries import update_player_country
@@ -18,6 +19,9 @@ from models.schemas import (
     TournamentListItemV2,
     TournamentResultDetailV2,
     TournamentRoundResult,
+    HeadToHeadGameV2,
+    HeadToHeadOpponentV2,
+    HeadToHeadResponseV2,
 )
 
 logger = logging.getLogger(__name__)
@@ -32,10 +36,15 @@ def _player_cache_key(player_id: int) -> str:
     return f"v2:player:{player_id}"
 
 
+def _head_to_head_cache_key(player_id: int) -> str:
+    return f"v2:player:{player_id}:head-to-head"
+
+
 def _invalidate_player_cache(player_id: int) -> None:
     cache = _cache()
     if cache is not None:
         cache.delete(_player_cache_key(player_id))
+        cache.delete(_head_to_head_cache_key(player_id))
 
 
 @bp.route('/v2/player/<int:player_id>')
@@ -119,6 +128,42 @@ def get_player_tournament_detail(player_id: int, tourney_id: int):
             f"Error fetching tournament detail for player {player_id}, "
             f"tourney {tourney_id}: {e}"
         )
+        return jsonify({'error': 'Internal server error'}), 500
+
+
+@bp.route('/v2/player/<int:player_id>/head-to-head')
+def get_player_head_to_head_v2(player_id: int):
+    """Get every non-bye game for a player grouped by opponent."""
+    try:
+        cache_key = _head_to_head_cache_key(player_id)
+        cache_timeout = current_app.config.get('CACHE_PLAYER_TIMEOUT', 300)
+        cache = _cache()
+        if cache is not None:
+            cached = cache.get(cache_key)
+            if cached is not None:
+                return jsonify(cached)
+
+        basic = get_basic_player_v2(player_id)
+        if not basic:
+            return jsonify({'error': 'Player not found'}), 404
+
+        opponents = get_head_to_head_opponents_v2(player_id)
+        response = HeadToHeadResponseV2({'playerid': player_id})
+        response.opponents = []
+        for opponent_data in opponents:
+            opponent = HeadToHeadOpponentV2(opponent_data)
+            opponent.games = [HeadToHeadGameV2(game) for game in opponent_data['games']]
+            response.opponents.append(opponent)
+
+        payload = response.to_dict()
+        if cache is not None:
+            cache.set(cache_key, payload, timeout=cache_timeout)
+        return jsonify(payload)
+
+    except (OperationalError, InterfaceError):
+        raise
+    except Exception as e:
+        logger.error(f"Error fetching head-to-head for player {player_id}: {e}")
         return jsonify({'error': 'Internal server error'}), 500
 
 

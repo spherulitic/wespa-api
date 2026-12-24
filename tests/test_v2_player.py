@@ -151,6 +151,91 @@ def test_v2_player_tournament_rounds_not_found(client):
     assert client.get("/v2/player/101/tournaments/999999").status_code == 404
 
 
+def test_v2_player_head_to_head_groups_games_by_opponent(client, world):
+    response = client.get("/v2/player/101/head-to-head")
+    assert response.status_code == 200
+    body = response.get_json()
+
+    assert body["playerid"] == 101
+    opponents = body["opponents"]
+    assert [o["opponent_id"] for o in opponents] == [102, 106]
+
+    by_opponent = {o["opponent_id"]: o for o in opponents}
+    for opponent_id in (102, 106):
+        opponent = by_opponent[opponent_id]
+        expected_games = [
+            round_
+            for tournament in world["tournament_stats"][101].values()
+            for round_ in tournament["rounds"]
+            if round_["opponent_id"] == opponent_id
+        ]
+        assert opponent["opponent_name"] == world["player_names"][opponent_id]
+        assert opponent["games_played"] == len(expected_games) == 30
+        assert opponent["wins"] == sum(1 for r in expected_games if r["result"] == 1)
+        assert opponent["losses"] == sum(1 for r in expected_games if r["result"] == -1)
+        assert opponent["draws"] == sum(1 for r in expected_games if r["result"] == 0)
+        assert opponent["win_percentage"] == 60.0
+        assert opponent["average_score"] == round(
+            statistics.mean(r["score"] for r in expected_games), 2
+        )
+        assert opponent["average_against"] == round(
+            statistics.mean(r["opponent_score"] for r in expected_games), 2
+        )
+        assert len(opponent["games"]) == len(expected_games)
+
+    # The player has one bye in TEST_OPEN; it must not create an opponent or
+    # inflate the game count.
+    assert sum(o["games_played"] for o in opponents) == 60
+
+    bob = by_opponent[102]
+    latest_bob_game = bob["games"][0]
+    expected = next(
+        r for r in world["tournament_stats"][101][1003]["rounds"]
+        if r["round"] == 20 and r["opponent_id"] == 102
+    )
+    assert latest_bob_game == {
+        "tourneyid": 1003,
+        "name": "Test Classic",
+        "date": world["tournaments"][1003]["date"].isoformat(),
+        "round": 20,
+        "opponent_rating": 1700,
+        "result": "D",
+        "score_for": expected["score"],
+        "score_against": expected["opponent_score"],
+        "player_rating_at_time": 1800,
+    }
+
+    frank = by_opponent[106]
+    assert frank["games"][0]["round"] == 19
+    assert frank["games"][0]["result"] == "L"
+    assert frank["games"][0]["opponent_rating"] == 1300
+
+
+def test_v2_player_head_to_head_no_games(client):
+    response = client.get("/v2/player/104/head-to-head")
+    assert response.status_code == 200
+    assert response.get_json() == {"playerid": 104, "opponents": []}
+
+
+def test_v2_player_head_to_head_not_found(client):
+    response = client.get("/v2/player/999999/head-to-head")
+    assert response.status_code == 404
+    assert response.get_json() == {"error": "Player not found"}
+
+
+def test_v2_player_head_to_head_query_count_and_cache(client, query_count):
+    response = client.get("/v2/player/101/head-to-head")
+    assert response.status_code == 200
+    first_body = response.get_json()
+    assert query_count["queries"] == 2
+
+    queries_before_second_request = query_count["queries"]
+    response = client.get("/v2/player/101/head-to-head")
+    assert response.status_code == 200
+    assert response.get_json() == first_body
+    assert query_count["queries"] == queries_before_second_request
+
+
 def test_v2_player_query_count_is_characterised(client, query_count):
     response = client.get("/v2/player/101")
     assert response.status_code == 200

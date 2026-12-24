@@ -254,6 +254,130 @@ def get_tournament_rounds_v2(player_id: int, tourney_id: int) -> List[Dict[str, 
     return rows
 
 
+def get_head_to_head_opponents_v2(player_id: int) -> List[Dict[str, Any]]:
+    """Get all non-bye games for a player grouped by opponent.
+
+    Each opponent entry includes summary totals/averages and the game list
+    ordered newest first. A bye has no opponent ``player_results`` row, so the
+    inner join on ``opp_pr`` excludes byes. Negative forfeit scores are kept
+    (only NULL scores are filtered out).
+    """
+    query = """
+        SELECT
+            t.id AS tourneyid,
+            COALESCE(tr.tournament_name, t.name) AS name,
+            COALESCE(tr.date, t.start_date) AS date,
+            g.round,
+            opp_p.id AS opponent_id,
+            opp_p.name AS opponent_name,
+            opp_tr.start_rating AS opponent_rating,
+            pr.score AS score_for,
+            opp_pr.score AS score_against,
+            CASE
+                WHEN pr.result = 1 THEN 'W'
+                WHEN pr.result = -1 THEN 'L'
+                WHEN pr.result = 0 THEN 'D'
+                ELSE NULL
+            END AS result,
+            tr.start_rating AS player_rating_at_time
+        FROM player_results pr
+        JOIN games g ON pr.game_id = g.id
+        JOIN divisions d ON g.division_id = d.id
+        JOIN tournaments t ON d.tournament_id = t.id
+        JOIN player_results opp_pr
+            ON opp_pr.game_id = g.id
+           AND opp_pr.player_id != pr.player_id
+        JOIN players opp_p ON opp_pr.player_id = opp_p.id
+        LEFT JOIN tournament_results tr
+            ON tr.player_id = pr.player_id
+           AND tr.division_id = d.id
+        LEFT JOIN tournament_results opp_tr
+            ON opp_tr.player_id = opp_pr.player_id
+           AND opp_tr.division_id = d.id
+        WHERE pr.player_id = %s
+          AND pr.score IS NOT NULL
+        ORDER BY COALESCE(tr.date, t.start_date) DESC, t.id DESC, g.round DESC
+    """
+    rows = execute_query(query, (player_id,))
+
+    opponents: Dict[int, Dict[str, Any]] = {}
+    scores_for: Dict[int, List[int]] = {}
+    scores_against: Dict[int, List[int]] = {}
+
+    for row in rows:
+        opponent_id = row['opponent_id']
+        entry = opponents.get(opponent_id)
+        if entry is None:
+            entry = {
+                'opponent_id': opponent_id,
+                'opponent_name': row['opponent_name'],
+                'wins': 0,
+                'losses': 0,
+                'draws': 0,
+                'games': [],
+            }
+            opponents[opponent_id] = entry
+            scores_for[opponent_id] = []
+            scores_against[opponent_id] = []
+
+        if row['result'] == 'W':
+            entry['wins'] += 1
+        elif row['result'] == 'L':
+            entry['losses'] += 1
+        elif row['result'] == 'D':
+            entry['draws'] += 1
+
+        if row['score_for'] is not None:
+            scores_for[opponent_id].append(row['score_for'])
+        if row['score_against'] is not None:
+            scores_against[opponent_id].append(row['score_against'])
+
+        entry['games'].append({
+            'tourneyid': row['tourneyid'],
+            'name': row['name'],
+            'date': row['date'],
+            'round': row['round'],
+            'opponent_rating': row['opponent_rating'],
+            'result': row['result'],
+            'score_for': row['score_for'],
+            'score_against': row['score_against'],
+            'player_rating_at_time': row['player_rating_at_time'],
+        })
+
+    results = []
+    for opponent_id, entry in opponents.items():
+        games_played = len(entry['games'])
+        for_scores = scores_for[opponent_id]
+        against_scores = scores_against[opponent_id]
+        decided_games = entry['wins'] + entry['losses'] + entry['draws']
+        win_pct = (
+            entry['wins'] / decided_games * 100 if decided_games > 0 else 0.0
+        )
+        results.append({
+            'opponent_id': opponent_id,
+            'opponent_name': entry['opponent_name'],
+            'games_played': games_played,
+            'wins': entry['wins'],
+            'losses': entry['losses'],
+            'draws': entry['draws'],
+            'win_percentage': round(win_pct, 2),
+            'average_score': (
+                round(sum(for_scores) / len(for_scores), 2)
+                if for_scores else None
+            ),
+            'average_against': (
+                round(sum(against_scores) / len(against_scores), 2)
+                if against_scores else None
+            ),
+            'games': entry['games'],
+        })
+
+    results.sort(
+        key=lambda o: (-o['games_played'], (o['opponent_name'] or '').casefold())
+    )
+    return results
+
+
 def compute_peak_ratings(
     tournaments: List[Dict[str, Any]],
     today: Optional[date] = None,
