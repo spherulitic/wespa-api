@@ -13,13 +13,7 @@ def get_basic_player(player_id: int) -> Optional[Dict[str, Any]]:
             p.name,
             p.rating as cswrating,
             p.country,
-            p.photo as photourl,
-            COALESCE(
-                (SELECT rating FROM tournament_results 
-                 WHERE player_id = p.id 
-                 ORDER BY date DESC LIMIT 1),
-                p.rating
-            ) as current_rating
+            p.photo as photourl
         FROM players p
         WHERE p.id = %s
     """
@@ -76,7 +70,8 @@ def get_tournament_history(player_id: int, limit: int = 20) -> List[TournamentRe
              FROM games g
              JOIN player_results pr ON g.id = pr.game_id
                  AND pr.player_id = tr.player_id
-                 AND pr.score > 0
+             JOIN player_results opp ON opp.game_id = g.id
+                 AND opp.player_id != pr.player_id
              WHERE g.division_id = tr.division_id) as averagepoints
         FROM tournament_results tr
         JOIN divisions d ON tr.division_id = d.id
