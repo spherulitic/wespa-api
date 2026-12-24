@@ -42,8 +42,8 @@ def get_all_games_with_players(division_id: int) -> List[Dict[str, Any]]:
         JOIN players p1 ON pr1.player_id = p1.id
         JOIN players p2 ON pr2.player_id = p2.id
         WHERE g.division_id = %s
-          AND pr1.score IS NOT NULL AND pr1.score > 0
-          AND pr2.score IS NOT NULL AND pr2.score > 0
+          AND pr1.score IS NOT NULL
+          AND pr2.score IS NOT NULL
         ORDER BY g.round ASC, g.id ASC
     """
     return execute_query(query, (division_id,))
