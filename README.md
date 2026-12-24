@@ -127,6 +127,55 @@ Returns per-round results for a player at a specific tournament.
 - `opponent_rating` in each round is the opponent's **start rating** for the tournament (from `tournament_results.start_rating`), not their current overall rating.
 - Result values: `W` (win), `L` (loss), `D` (draw), `B` (bye).
 
+#### Player Head-to-Head
+
+```
+GET /v2/player/{player_id}/head-to-head
+```
+
+Returns all non-bye games for a player grouped by opponent, with per-opponent
+records and averages. Opponents are sorted by games played descending, then
+opponent name; games within each opponent are ordered newest first.
+
+**Response shape:**
+
+```json
+{
+  "playerid": 3039,
+  "opponents": [
+    {
+      "opponent_id": 61,
+      "opponent_name": "Nuala O'Rourke",
+      "games_played": 5,
+      "wins": 3,
+      "losses": 2,
+      "draws": 0,
+      "win_percentage": 60.0,
+      "average_score": 412.4,
+      "average_against": 399.2,
+      "games": [
+        {
+          "tourneyid": 52540,
+          "name": "UK Open - Final Fling",
+          "date": "2026-01-10",
+          "round": 4,
+          "opponent_rating": 1704,
+          "result": "W",
+          "score_for": 421,
+          "score_against": 388,
+          "player_rating_at_time": 1764
+        }
+      ]
+    }
+  ]
+}
+```
+
+- Byes are excluded (a bye has no opponent `player_results` row).
+- `opponent_rating` is the opponent's start rating for that tournament.
+- Result values are `W`, `L`, or `D`.
+- A player exists but has no games returns `"opponents": []`.
+
 #### Update Player Nationality
 
 ```

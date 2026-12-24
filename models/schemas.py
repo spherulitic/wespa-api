@@ -238,6 +238,78 @@ class TournamentResultDetailV2:
         }
 
 
+class HeadToHeadGameV2:
+    """A single game against one opponent."""
+
+    def __init__(self, data: Dict[str, Any]):
+        self.tourneyid = data.get('tourneyid')
+        self.name = data.get('name')
+        self.date = data.get('date')
+        self.round = data.get('round')
+        self.opponent_rating = data.get('opponent_rating')
+        self.result = data.get('result')
+        self.score_for = data.get('score_for')
+        self.score_against = data.get('score_against')
+        self.player_rating_at_time = data.get('player_rating_at_time')
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            'tourneyid': self.tourneyid,
+            'name': self.name,
+            'date': self.date.strftime('%Y-%m-%d') if self.date else None,
+            'round': self.round,
+            'opponent_rating': self.opponent_rating,
+            'result': self.result,
+            'score_for': self.score_for,
+            'score_against': self.score_against,
+            'player_rating_at_time': self.player_rating_at_time,
+        }
+
+
+class HeadToHeadOpponentV2:
+    """An opponent summary with all games against them."""
+
+    def __init__(self, data: Dict[str, Any]):
+        self.opponent_id = data.get('opponent_id')
+        self.opponent_name = data.get('opponent_name')
+        self.games_played = data.get('games_played', 0)
+        self.wins = data.get('wins', 0)
+        self.losses = data.get('losses', 0)
+        self.draws = data.get('draws', 0)
+        self.win_percentage = data.get('win_percentage', 0.0)
+        self.average_score = data.get('average_score')
+        self.average_against = data.get('average_against')
+        self.games: List[HeadToHeadGameV2] = []
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            'opponent_id': self.opponent_id,
+            'opponent_name': self.opponent_name,
+            'games_played': self.games_played,
+            'wins': self.wins,
+            'losses': self.losses,
+            'draws': self.draws,
+            'win_percentage': round(self.win_percentage, 2),
+            'average_score': self.average_score,
+            'average_against': self.average_against,
+            'games': [g.to_dict() for g in self.games],
+        }
+
+
+class HeadToHeadResponseV2:
+    """Top-level v2 player head-to-head response."""
+
+    def __init__(self, data: Dict[str, Any]):
+        self.playerid = data.get('playerid')
+        self.opponents: List[HeadToHeadOpponentV2] = []
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            'playerid': self.playerid,
+            'opponents': [o.to_dict() for o in self.opponents],
+        }
+
+
 class TournamentListItemV2:
     """A tournament entry as it appears in the player endpoint's tournaments list."""
 
