@@ -59,7 +59,7 @@ def get_player_stats_v2(player_id: int) -> Optional[Dict[str, Any]]:
             ON opp_pr.game_id = g.id
            AND opp_pr.player_id != pr.player_id
         WHERE pr.player_id = %s
-          AND pr.score > 0
+          AND pr.score IS NOT NULL
     """
     row = execute_query_one(query, (player_id,))
     if not row or not row['total_games']:
@@ -78,7 +78,7 @@ def get_player_stats_v2(player_id: int) -> Optional[Dict[str, Any]]:
         JOIN games g ON pr.game_id = g.id
         JOIN player_results opp_pr ON opp_pr.game_id = g.id AND opp_pr.player_id != pr.player_id
         JOIN players opp_p ON opp_pr.player_id = opp_p.id
-        WHERE pr.player_id = %s AND pr.score > 0
+        WHERE pr.player_id = %s AND pr.score IS NOT NULL
     """
     opp_row = execute_query_one(opp_query, (player_id,))
 
@@ -150,7 +150,7 @@ def get_tournament_list_v2(player_id: int) -> List[Dict[str, Any]]:
             JOIN games g ON pr.game_id = g.id
             JOIN divisions d ON g.division_id = d.id
             WHERE pr.player_id = %s
-              AND pr.score > 0
+              AND pr.score IS NOT NULL
             GROUP BY d.tournament_id
         )
         SELECT
