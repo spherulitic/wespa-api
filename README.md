@@ -124,6 +124,7 @@ Returns per-round results for a player at a specific tournament.
 - `cswrating` comes from `players.rating`, which the tournament loader maintains from the player's latest tournament `end_rating`.
 - `peakRatingLastTwoYears` is the highest `end_rating` achieved in any tournament ending within the last 2 years. `peakRatingAllTime` is the highest `end_rating` across all tournaments. Both exclude tournaments where the player was still provisional (fewer than 50 career games at the time of that tournament). Both return `null` if the player has no tournament results.
 - `endRating` / `ratingChange` / `startDeviation` / `endDeviation` in each tournament entry reflect the rating and rating deviation at the end of that tournament.
+- `stats.winPercentage` counts draws as half a win: `(wins + 0.5 * draws) / (wins + losses + draws) * 100`.
 - `opponent_rating` in each round is the opponent's **start rating** for the tournament (from `tournament_results.start_rating`), not their current overall rating.
 - Result values: `W` (win), `L` (loss), `D` (draw), `B` (bye).
 
@@ -172,6 +173,7 @@ opponent name; games within each opponent are ordered newest first.
 ```
 
 - Byes are excluded (a bye has no opponent `player_results` row).
+- `win_percentage` counts draws as half a win: `(wins + 0.5 * draws) / (wins + losses + draws) * 100`.
 - `opponent_rating` is the opponent's start rating for that tournament.
 - Result values are `W`, `L`, or `D`.
 - A player exists but has no games returns `"opponents": []`.

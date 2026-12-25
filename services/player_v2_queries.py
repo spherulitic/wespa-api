@@ -6,6 +6,14 @@ from services.db import execute_query, execute_query_one
 logger = logging.getLogger(__name__)
 
 
+def _win_percentage(wins, losses, draws) -> float:
+    """Win percentage with draws counted as half a win."""
+    total = wins + losses + draws
+    if not total:
+        return 0.0
+    return float((wins + draws / 2) / total * 100)
+
+
 def get_basic_player_v2(player_id: int) -> Optional[Dict[str, Any]]:
     """Get basic player information.
 
@@ -88,7 +96,7 @@ def get_player_stats_v2(player_id: int) -> Optional[Dict[str, Any]]:
     wins = row['wins']
     losses = row['losses']
     draws = row['draws']
-    win_pct = (wins / (wins + losses + draws) * 100) if (wins + losses + draws) > 0 else 0.0
+    win_pct = _win_percentage(wins, losses, draws)
 
     return {
         'gamesPlayed': total_games,
@@ -349,10 +357,7 @@ def get_head_to_head_opponents_v2(player_id: int) -> List[Dict[str, Any]]:
         games_played = len(entry['games'])
         for_scores = scores_for[opponent_id]
         against_scores = scores_against[opponent_id]
-        decided_games = entry['wins'] + entry['losses'] + entry['draws']
-        win_pct = (
-            entry['wins'] / decided_games * 100 if decided_games > 0 else 0.0
-        )
+        win_pct = _win_percentage(entry['wins'], entry['losses'], entry['draws'])
         results.append({
             'opponent_id': opponent_id,
             'opponent_name': entry['opponent_name'],
