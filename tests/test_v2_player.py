@@ -37,7 +37,8 @@ def test_v2_player_profile_stats_and_peaks(client, world):
     assert int(player_stats["losses"]) == stats["losses"]
     assert int(player_stats["draws"]) == stats["draws"]
     assert int(player_stats["byes"]) == stats["byes"] == 1
-    assert float(player_stats["winPercentage"]) == 60.0
+    # 36 wins, 18 losses, 6 draws: draws count as half a win -> 65%.
+    assert float(player_stats["winPercentage"]) == 65.0
     assert float(player_stats["averageScore"]) == round(statistics.mean(stats["scores"]), 2)
     assert float(player_stats["averageAgainst"]) == round(statistics.mean(stats["opp_scores"]), 2)
     assert player_stats["highGame"] == max(stats["scores"])
@@ -174,7 +175,9 @@ def test_v2_player_head_to_head_groups_games_by_opponent(client, world):
         assert opponent["wins"] == sum(1 for r in expected_games if r["result"] == 1)
         assert opponent["losses"] == sum(1 for r in expected_games if r["result"] == -1)
         assert opponent["draws"] == sum(1 for r in expected_games if r["result"] == 0)
-        assert opponent["win_percentage"] == 60.0
+        # Bob: 18W-6L-6D -> 70%; Frank: 18W-12L-0D -> 60%.
+        expected_win_pct = 70.0 if opponent_id == 102 else 60.0
+        assert opponent["win_percentage"] == expected_win_pct
         assert opponent["average_score"] == round(
             statistics.mean(r["score"] for r in expected_games), 2
         )
